@@ -914,6 +914,21 @@ def makeSubdirs(filename):
         os.makedirs(directory)
 
 
+def _wait_for_user_if_interactive(prompt):
+    """交互模式下阻塞等待用户；无人值守模式下直接返回，不做任何等待。
+
+    背景：urllib.error.URLError 是 OSError 的子类，因此下载中途断流会落进
+    download_image() 的 except OSError 分支。该分支原本会 input() 阻塞，
+    导致无人值守任务永久挂起。
+    """
+    if _config is not None and getattr(_config, "unattendedMode", False):
+        print_and_log(
+            "warn", "[无人值守] 跳过等待用户确认，自动继续。"
+        )
+        return
+    input(prompt)
+
+
 def download_image(url, filename, res, file_size, overwrite):
     """Actual download, return the downloaded filesize and saved filename."""
     start_time = datetime.now()
@@ -930,7 +945,9 @@ def download_image(url, filename, res, file_size, overwrite):
             f"Error at download_image(): Cannot save {url} to {filename}: {sys.exc_info()}",
             exception=ex,
         )
-        input("Press enter to continue or Ctrl+C to abort.")  # Issue #1187
+        _wait_for_user_if_interactive(
+            "Press enter to continue or Ctrl+C to abort."
+        )  # Issue #1187
 
         # get the actual server filename and use it as the filename for saving to current app dir
         filename = os.path.split(url)[1]
@@ -990,7 +1007,9 @@ def download_image(url, filename, res, file_size, overwrite):
             f"Error at download_image(): Cannot save {url} to {filename}: {sys.exc_info()}",
             exception=ex,
         )
-        input("Press enter to continue or Ctrl+C to abort.")  # Issue #1187
+        _wait_for_user_if_interactive(
+            "Press enter to continue or Ctrl+C to abort."
+        )  # Issue #1187
         raise
 
     finally:
