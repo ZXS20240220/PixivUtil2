@@ -374,6 +374,14 @@ def download_image(
             except IOError as ioex:
                 if ioex.errno == 28:
                     PixivHelper.print_and_log("error", str(ioex))
+                    if getattr(config, "unattendedMode", False):
+                        # 无人值守：磁盘满时重试无意义，直接放弃该图并继续
+                        PixivHelper.print_and_log(
+                            "error",
+                            "[无人值守] 磁盘空间不足，跳过该图片并继续。"
+                            "请检查磁盘剩余空间。",
+                        )
+                        return (PixivConstant.PIXIVUTIL_NOT_OK, None)
                     input("Press Enter to retry.")
                     continue
                 temp_error_code = PixivException.DOWNLOAD_FAILED_IO

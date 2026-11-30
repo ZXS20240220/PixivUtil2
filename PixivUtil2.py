@@ -1874,6 +1874,15 @@ Used in option e, m, p""",
         help="""通知间隔: 每N位有下载的画师发送一次通知 (默认1)""",
     )
     parser.add_option(
+        "--unattended",
+        dest="unattended",
+        default=False,
+        action="store_true",
+        help="""无人值守模式 (用于选项20增强模式)。                 \n
+遇到网络重试耗尽、磁盘满等需人工决策的场景时自动跳过并记录，\n
+不再弹窗或等待回车，保证整批任务不会阻塞。""",
+    )
+    parser.add_option(
         "--no-notify",
         dest="no_notify",
         default=False,
@@ -1970,6 +1979,7 @@ def main_loop(ewd, op_is_valid, selection, np_is_valid_local, args, options):
                         download_log_path=options.download_log_path,
                         proxy_arg=proxy_arg,
                         noproxy_arg=options.noproxy,
+                        unattended=options.unattended,
                     )
                     break
                 else:
@@ -2148,7 +2158,7 @@ def main():
         parser.error("%s is not valid operation" % op)
         # Yavos: use print option instead when program should be running even with this error
 
-    ewd = options.exit_when_done
+    ewd = options.exit_when_done or getattr(options, "unattended", False)
     configfile = options.configlocation
 
     try:
@@ -2194,6 +2204,12 @@ def main():
                 "info",
                 f"Command-line override: proxy enabled ({__config__.proxyAddress})",
             )
+
+    if getattr(options, "unattended", False):
+        __config__.unattendedMode = True
+        PixivHelper.print_and_log(
+            "info", "Command-line override: unattended mode enabled (--unattended)"
+        )
 
     __log__.info("###############################################################")
     if len(sys.argv) == 0:

@@ -242,6 +242,40 @@ class PixivBrowser(mechanize.Browser):
             defaultCookieJar = http.cookiejar.LWPCookieJar()
         defaultCookieJar.clear()
 
+    def _compute_backoff_wait(self, retry_count, http_error=None):
+        """计算本次重试的等待秒数：指数退避 + 上限，429/503 优先遵循 Retry-After。
+
+        背景：风控(429/403)与瞬时故障往往需要数分钟才恢复，固定等待 8 秒
+        不足以撑过去，会直接失败并触发人工交互。改为指数退避后无人值守也能自愈。
+        """
+        base = max(1, int(getattr(self._config, "retryWait", 5) or 5))
+        max_wait = max(base, int(getattr(self._config, "retryMaxWait", 300) or 300))
+
+        # 优先采用服务端给出的 Retry-After
+        if http_error is not None:
+            try:
+                headers = getattr(http_error, "headers", None)
+                retry_after = headers.get("Retry-After") if headers else None
+                if retry_after is not None:
+                    return min(max_wait, max(1, int(str(retry_after).strip())))
+            except (TypeError, ValueError, AttributeError):
+                pass
+
+        # 指数退避：base, 2*base, 4*base ... 上限 max_wait
+        return min(base * (2 ** min(retry_count, 10)), max_wait)
+
+    def _sleep_with_log(self, seconds, label):
+        """分段睡眠并输出日志，避免长退避期间看起来像卡死。"""
+        seconds = int(seconds)
+        PixivHelper.print_and_log(
+            "warn", f"{label} 等待 {seconds}s 后重试（退避中，不是卡死）"
+        )
+        remaining = seconds
+        while remaining > 0:
+            step = min(30, remaining)
+            PixivHelper.print_delay(step)
+            remaining -= step
+
     def open_with_retry(self, url, data=None, timeout=60, retry=0):
         """Return response object with retry."""
         retry_count = 0
@@ -298,13 +332,13 @@ class PixivBrowser(mechanize.Browser):
 
                 if error_code in RETRYABLE_HTTP_CODES:
                     if retry_count < retry:
-                        print(
-                            f"HTTP {error_code} (retryable), attempt {retry_count + 1}/{retry}"
+                        wait_sec = self._compute_backoff_wait(
+                            retry_count, fanboxError
                         )
-                        for t in range(1, self._config.retryWait):
-                            print(t, end=" ")
-                            PixivHelper.print_delay(2)
-                        print("")
+                        self._sleep_with_log(
+                            wait_sec,
+                            f"HTTP {error_code} (可重试，第 {retry_count + 1}/{retry} 次)",
+                        )
                         retry_count = retry_count + 1
                         continue
 
@@ -313,11 +347,12 @@ class PixivBrowser(mechanize.Browser):
                 exc_value = sys.exc_info()[1]
                 assert self._config is not None
                 if retry_count < retry:
-                    print(exc_value, end=" ")
-                    for t in range(1, self._config.retryWait):
-                        print(t, end=" ")
-                        PixivHelper.print_delay(2)
-                    print("")
+                    wait_sec = self._compute_backoff_wait(retry_count)
+                    self._sleep_with_log(
+                        wait_sec,
+                        f"请求异常 {type(exc_value).__name__} "
+                        f"(第 {retry_count + 1}/{retry} 次)",
+                    )
                     retry_count = retry_count + 1
                 else:
                     temp = url

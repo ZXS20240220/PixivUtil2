@@ -783,8 +783,15 @@ def run_anchor_download(
     download_log_path=None,
     proxy_arg=None,
     noproxy_arg=False,
+    unattended=False,
 ):
     notifier = ToastNotifier()
+
+    # 无人值守：网络重试耗尽等需要人工决策的场景改为按策略自动跳过，
+    # 保证整批任务不会因单个作者/图片失败而阻塞。
+    if unattended:
+        config.unattendedMode = True
+        print("[无人值守] 已启用：遇到需人工决策的场景将自动跳过并记录")
 
     anchor_file = os.path.abspath(anchor_file)
     monitor = DownloadMonitor(notifier, anchor_file, config)

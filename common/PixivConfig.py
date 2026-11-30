@@ -63,6 +63,8 @@ class PixivConfig():
         ConfigItem("Network", "timeout", 60),
         ConfigItem("Network", "retry", 10),
         ConfigItem("Network", "retryWait", 5),
+        ConfigItem("Network", "retryMaxWait", 300),
+        ConfigItem("Network", "unattendedMode", False),
         ConfigItem("Network", "downloadDelay", 5),
         ConfigItem("Network", "checkNewVersion", True),
         ConfigItem("Network", "notifyBetaVersion", True),

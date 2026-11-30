@@ -572,7 +572,9 @@ def process_member(
                                 import handler.PixivListHandler as PixivListHandler
 
                                 action = PixivListHandler._prompt_user_network_action(
-                                    f"{image_id} (member={member_id})", ex
+                                    f"{image_id} (member={member_id})",
+                                    ex,
+                                    config=config,
                                 )
 
                                 if action == "retry":
@@ -752,6 +754,16 @@ def process_member(
                     gc.collect()
                     continue
                 if result == PixivConstant.PIXIVUTIL_KEYBOARD_INTERRUPT:
+                    if getattr(config, "unattendedMode", False):
+                        # 无人值守：不阻塞询问，按"停止并保存进度"处理
+                        PixivHelper.print_and_log(
+                            "info",
+                            f"Member: {member_id}, stopping and saving progress "
+                            f"(unattended mode)",
+                        )
+                        stop_requested = True
+                        flag = False
+                        break
                     choice = input(
                         "Keyboard Interrupt detected, stop and save progress (Y/N)"
                     ).rstrip("\r")

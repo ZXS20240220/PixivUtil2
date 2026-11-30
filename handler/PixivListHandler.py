@@ -11,17 +11,26 @@ from common.PixivException import PixivException
 from model.PixivListItem import PixivListItem
 from model.PixivTags import PixivTags
 
-def _prompt_user_network_action(member_id, error_detail):
+def _prompt_user_network_action(member_id, error_detail, config=None):
     """
-    网络错误重试耗尽后的阻塞式用户交互。
-    优先使用 Windows 原生 MessageBox 弹窗（模态、永不消失直到用户点击），
-    降级到 CLI input() 阻塞。
+    网络错误重试耗尽后的用户交互。
+
+    无人值守模式(config.unattendedMode=True)下不阻塞，直接返回 "skip"，
+    由调用方记录到失败清单并在最终报告中汇总。
 
     Returns:
         "retry" - 用户要求重试（从当前失败点继续）
         "skip"  - 用户要求跳过此作者
         "quit"  - 用户要求终止整个任务
     """
+    if config is not None and getattr(config, "unattendedMode", False):
+        PixivHelper.print_and_log(
+            "warn",
+            f"[无人值守] member_id={member_id} 网络错误重试已耗尽，"
+            f"自动跳过并继续。详情: {str(error_detail)[:200]}",
+        )
+        return "skip"
+
     title = "Pixiv 网络/代理错误"
     msg_lines = [
         f"member_id={member_id} 遇到网络/代理错误，自动重试已耗尽。",
@@ -1124,7 +1133,9 @@ def process_anchor_list(caller, config, anchor_file=None, callbacks=None):
                             )
                             print("=" * 60)
 
-                            action = _prompt_user_network_action(member_id, ex)
+                            action = _prompt_user_network_action(
+                                member_id, ex, config=config
+                            )
 
                             if action == "retry":
                                 # 用户要求重试：清空 stale 数据，重置计数器，重新走完整流程
@@ -1176,10 +1187,16 @@ def process_anchor_list(caller, config, anchor_file=None, callbacks=None):
                     # process_member 内部所有分支(成功/失败/中断)都会重新填充
                     # result_dict 的完整字段,清空不会影响正常流程。
                     result_dict.clear()
+                    # 指数退避：2s -> 4s -> ... 上限 retryMaxWait，
+                    # 给风控/限流留出足够恢复时间，避免无人值守时直接失败。
+                    _base = max(1, int(getattr(config, "retryWait", 5) or 5))
+                    _cap = max(_base, int(getattr(config, "retryMaxWait", 300) or 300))
+                    member_wait = min(_base * (2 ** min(retry_count - 1, 6)), _cap)
                     print(
-                        f"{progress_prefix}Something wrong, retrying after 2 second ({retry_count}) ==> {ex}"
+                        f"{progress_prefix}Something wrong, retrying after "
+                        f"{member_wait} second ({retry_count}) ==> {ex}"
                     )
-                    PixivHelper.print_delay(2)
+                    PixivHelper.print_delay(member_wait)
 
             _apply_result_to_record(
                 caller,
