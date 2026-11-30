@@ -1183,7 +1183,7 @@ def ugoira2gif(ugoira_file, exportname, fmt="gif", image=None):
     print_and_log("info", "Processing ugoira to animated gif...")
     # Issue #802 use ffmpeg to convert to gif
     if len(_config.gifParam) == 0:
-        _config.gifParam = "-filter_complex [0:v]split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle -vsync 0"
+        _config.gifParam = "-filter_complex [0:v]split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle -fps_mode passthrough"
     convert_ugoira(
         ugoira_file,
         exportname,
@@ -1199,7 +1199,7 @@ def ugoira2apng(ugoira_file, exportname, image=None):
     print_and_log("info", "Processing ugoira to apng...")
     # fix #796 convert apng using ffmpeg
     if len(_config.apngParam) == 0:
-        _config.apngParam = "-plays 0 -vsync 0"
+        _config.apngParam = "-f apng -plays 0 -fps_mode passthrough"
     convert_ugoira(
         ugoira_file,
         exportname,
@@ -1215,7 +1215,7 @@ def ugoira2avif(ugoira_file, exportname, image=None):
     print_and_log("info", "Processing ugoira to avif...")
     if len(_config.avifParam) == 0:
         _config.avifParam = (
-            "-cpu-used 4 -crf 0 -row-mt 1 -tile-columns 2 -tile-rows 2 -vsync 0"
+            "-cpu-used 4 -crf 0 -row-mt 1 -tile-columns 2 -tile-rows 2 -fps_mode passthrough"
         )
     convert_ugoira(
         ugoira_file,
@@ -1232,7 +1232,7 @@ def ugoira2webp(ugoira_file, exportname, image=None):
     print_and_log("info", "Processing ugoira to webp...")
     if len(_config.webpParam) == 0:
         _config.webpParam = (
-            "-lossless 0 -compression_level 5 -quality 100 -loop 0 -vsync 0"
+            "-lossless 0 -compression_level 5 -quality 100 -loop 0 -fps_mode passthrough"
         )
     convert_ugoira(
         ugoira_file,
@@ -1250,7 +1250,7 @@ def ugoira2webm(
 ):
     print_and_log("info", "Processing ugoira to webm...")
     if len(_config.ffmpegParam) == 0:
-        _config.ffmpegParam = "-lossless 0 -crf 15 -b 0 -vsync 0"
+        _config.ffmpegParam = "-lossless 0 -crf 15 -b 0 -fps_mode passthrough"
     convert_ugoira(
         ugoira_file,
         exportname,
